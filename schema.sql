@@ -30,3 +30,4 @@ create policy "Allow all select"
 on hand_led_logs for select
 to anon
 using (true);
+
