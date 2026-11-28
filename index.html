@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT Hand Tracking LED Dashboard | ระบบควบคุมไฟ LED ด้วยนิ้วมือ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <!-- Chart.js & Supabase Client CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: rgba(18, 24, 38, 0.85);
+      --border: rgba(255, 255, 255, 0.08);
+      --primary: #00f2fe;
+      --primary-glow: rgba(0, 242, 254, 0.4);
+      --accent: #4facfe;
+      --warning: #ffb703;
+      --success: #06d6a0;
+      --danger: #ef476f;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(0, 242, 254, 0.07) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(79, 172, 254, 0.07) 0%, transparent 40%);
+      color: var(--text);
+      font-family: 'Sarabun', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: rgba(11, 15, 25, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #000;
+      box-shadow: 0 0 20px var(--primary-glow);
+    }
+
+    .brand-title h1 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-title p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .badge-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      background: rgba(6, 214, 160, 0.1);
+      border: 1px solid rgba(6, 214, 160, 0.3);
+      color: var(--success);
+    }
+
+    .badge-status .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    main {
+      flex: 1;
+      max-width: 1300px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Supabase Settings Panel */
+    .settings-panel {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 24px;
+      backdrop-filter: blur(16px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .settings-inputs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .input-group {
+      display: flex;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      flex: 1;
+      min-width: 240px;
+      gap: 8px;
+    }
+
+    .input-group span.material-icons {
+      font-size: 18px;
+      color: var(--text-muted);
+    }
+
+    .input-group input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.85rem;
+      width: 100%;
+    }
+
+    .btn {
+      padding: 9px 18px;
+      border-radius: 10px;
+      border: none;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #0b0f19;
+      box-shadow: 0 4px 15px var(--primary-glow);
+    }
+    .btn-primary:hover { transform: translateY(-2px); opacity: 0.95; }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); }
+
+    /* Top Grid */
+    .grid-top {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 24px;
+    }
+    @media (max-width: 900px) {
+      .grid-top { grid-template-columns: 1fr; }
+    }
+
+    /* Card */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+    }
+
+    .card-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      color: var(--text-muted);
+    }
+
+    .card-title .material-icons {
+      color: var(--primary);
+      font-size: 22px;
+    }
+
+    /* Virtual LED Lamp */
+    .led-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 0;
+    }
+
+    .bulb-container {
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      background: #151c2d;
+      border: 3px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      transition: all 0.15s ease-out;
+      position: relative;
+    }
+
+    .bulb-container .material-icons {
+      font-size: 70px;
+      color: #334155;
+      transition: all 0.15s ease-out;
+    }
+
+    .led-pct-big {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 2.8rem;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 4px;
+      color: #fff;
+    }
+
+    .led-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* Stats Grid */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+    @media (max-width: 600px) {
+      .stats-row { grid-template-columns: 1fr; }
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .stat-val {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    /* Chart Container */
+    .chart-container {
+      position: relative;
+      height: 280px;
+      width: 100%;
+    }
+
+    /* Data Table */
+    .table-responsive {
+      overflow-x: auto;
+      margin-top: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 12px 16px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .prog-mini {
+      width: 100px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    .prog-mini-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--warning));
+      border-radius: 4px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+      background: rgba(11, 15, 25, 0.5);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">
+        <span class="material-icons">fingerprint</span>
+      </div>
+      <div class="brand-title">
+        <h1>Hand Tracking LED Dashboard</h1>
+        <p>Arduino Uno Pin 9 | Real-time Cloud Synchronization (Supabase)</p>
+      </div>
+    </div>
+    <div>
+      <div class="badge-status" id="connStatus">
+        <span class="dot"></span>
+        <span id="connStatusText">กำลังเชื่อมต่อ...</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Supabase Setup / Configuration Banner -->
+    <div class="settings-panel">
+      <div class="settings-inputs">
+        <div class="input-group">
+          <span class="material-icons">link</span>
+          <input type="text" id="cfgUrl" placeholder="Supabase Project URL (https://xxxx.supabase.co)">
+        </div>
+        <div class="input-group">
+          <span class="material-icons">key</span>
+          <input type="password" id="cfgKey" placeholder="Supabase Anon Public Key (eyJhbGci...)">
+        </div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-primary" onclick="saveSupabaseConfig()">
+          <span class="material-icons">save</span> บันทึกการเชื่อมต่อ
+        </button>
+        <button class="btn btn-secondary" onclick="simulateData()">
+          <span class="material-icons">play_arrow</span> จำลองข้อมูล (Demo)
+        </button>
+      </div>
+    </div>
+
+    <!-- Top Grid: Virtual LED & Realtime Chart -->
+    <div class="grid-top">
+      <!-- Card 1: Virtual LED Lamp Indicator -->
+      <div class="card">
+        <div class="card-title">
+          <span>หลอดไฟจำลอง (Virtual LED)</span>
+          <span class="material-icons">lightbulb</span>
+        </div>
+        <div class="led-stage">
+          <div class="bulb-container" id="bulb">
+            <span class="material-icons" id="bulbIcon">lightbulb</span>
+          </div>
+          <div class="led-pct-big" id="dispPct">0%</div>
+          <div class="led-desc" id="dispState">หลอดไฟดับ (นิ้วชิดกัน)</div>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-label">PWM Output</div>
+            <div class="stat-val" id="statPwm">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">ระยะนิ้ว (px)</div>
+            <div class="stat-val" id="statDist">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">ขา Arduino</div>
+            <div class="stat-val" style="color:var(--warning)">D9</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Real-time Line Chart -->
+      <div class="card">
+        <div class="card-title">
+          <span>แนวโน้มความสว่างแบบเรียลไทม์ (Live Brightness Graph)</span>
+          <span class="material-icons">timeline</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="liveChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: Recent Activity Log Table -->
+    <div class="card">
+      <div class="card-title">
+        <span>บันทึกประวัติการส่งข้อมูลล่าสุดจาก Supabase (Live Logs)</span>
+        <button class="btn btn-secondary" style="padding:4px 10px; font-size:0.75rem;" onclick="loadRecentLogs()">
+          <span class="material-icons" style="font-size:16px;">refresh</span> รีเฟรช
+        </button>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>เวลาที่บันทึก</th>
+              <th>ระยะห่างนิ้ว (px)</th>
+              <th>ค่า PWM (0-255)</th>
+              <th>ระดับความสว่าง (%)</th>
+              <th>สถานะหลอดไฟ</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody">
+            <tr>
+              <td colspan="5" style="text-align:center; color:var(--text-muted); padding:32px;">
+                ยังไม่มีข้อมูล (เมื่อเปิดโปรแกรม Python หรือกดจำลองข้อมูล ตารางจะอัปเดตอัตโนมัติ)
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    ระบบตรวจจับมือ ควบคุมความสว่างของ LED ผ่าน Arduino Uno ขา 9 และส่งข้อมูลขึ้น Supabase Cloud Database
+  </footer>
+
+  <script>
+    // ══════════════════════════════════════════════════════════════
+    // GLOBAL STATE & CHART INITIALIZATION
+    // ══════════════════════════════════════════════════════════════
+    let supabaseClient = null;
+    let realtimeChannel = null;
+    let chartInstance = null;
+    let logsData = [];
+
+    // Setup Chart.js
+    const ctx = document.getElementById('liveChart').getContext('2d');
+    chartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'ความสว่าง (%)',
+          data: [],
+          borderColor: '#00f2fe',
+          backgroundColor: 'rgba(0, 242, 254, 0.12)',
+          borderWidth: 2.5,
+          tension: 0.35,
+          fill: true,
+          pointRadius: 3,
+          pointBackgroundColor: '#00f2fe'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false }
+        },
+        scales: {
+          y: {
+            min: 0,
+            max: 100,
+            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+            ticks: { color: '#94a3b8', callback: v => v + '%' }
+          },
+          x: {
+            grid: { display: false },
+            ticks: { color: '#94a3b8', maxRotation: 0 }
+          }
+        }
+      }
+    });
+
+    // ══════════════════════════════════════════════════════════════
+    // UI UPDATE FUNCTION
+    // ══════════════════════════════════════════════════════════════
+    function updateDashboardUI(distance, brightness, percent, timestamp) {
+      // 1. Update text stats
+      document.getElementById('dispPct').textContent = percent + '%';
+      document.getElementById('statPwm').textContent = brightness;
+      document.getElementById('statDist').textContent = distance + ' px';
+
+      // 2. Update Virtual LED Bulb glow effect
+      const bulb = document.getElementById('bulb');
+      const bulbIcon = document.getElementById('bulbIcon');
+      const dispState = document.getElementById('dispState');
+
+      if (percent <= 2) {
+        bulb.style.background = '#151c2d';
+        bulb.style.boxShadow = 'none';
+        bulbIcon.style.color = '#334155';
+        dispState.textContent = 'หลอดไฟดับ (นิ้วชิดกัน)';
+      } else {
+        const glowRadius = Math.round(percent * 0.7);
+        const intensity = (percent / 100).toFixed(2);
+        bulb.style.background = `radial-gradient(circle, rgba(0, 242, 254, ${intensity}) 0%, rgba(21, 28, 45, 1) 85%)`;
+        bulb.style.boxShadow = `0 0 ${glowRadius}px rgba(0, 242, 254, ${intensity * 0.8})`;
+        bulbIcon.style.color = '#fff';
+        dispState.textContent = `หลอดไฟสว่าง ${percent}% (กางนิ้วออก)`;
+      }
+
+      // 3. Update Chart
+      const timeStr = timestamp ? new Date(timestamp).toLocaleTimeString('th-TH') : new Date().toLocaleTimeString('th-TH');
+      chartInstance.data.labels.push(timeStr);
+      chartInstance.data.datasets[0].data.push(percent);
+
+      if (chartInstance.data.labels.length > 20) {
+        chartInstance.data.labels.shift();
+        chartInstance.data.datasets[0].data.shift();
+      }
+      chartInstance.update();
+
+      // 4. Prepend to table
+      addLogRow(timeStr, distance, brightness, percent);
+    }
+
+    function addLogRow(timeStr, distance, brightness, percent) {
+      const tbody = document.getElementById('logTableBody');
+      const tr = document.createElement('tr');
+      const statusLabel = percent > 60 ? '🌟 สว่างมาก' : percent > 20 ? '💡 สว่างปานกลาง' : '🌑 หรี่/ดับ';
+      
+      tr.innerHTML = `
+        <td>${timeStr}</td>
+        <td>${distance} px</td>
+        <td><code>${brightness}</code></td>
+        <td>
+          <span class="prog-mini"><span class="prog-mini-fill" style="width:${percent}%"></span></span>
+          <strong>${percent}%</strong>
+        </td>
+        <td>${statusLabel}</td>
+      `;
+
+      if (tbody.children[0] && tbody.children[0].children.length === 1) {
+        tbody.innerHTML = '';
+      }
+      tbody.insertBefore(tr, tbody.firstChild);
+
+      // Keep only top 20 rows
+      if (tbody.children.length > 20) {
+        tbody.removeChild(tbody.lastChild);
+      }
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // SUPABASE INTEGRATION & REALTIME
+    // ══════════════════════════════════════════════════════════════
+    function initSupabase() {
+      const savedUrl = localStorage.getItem('supabase_url') || '';
+      const savedKey = localStorage.getItem('supabase_key') || '';
+
+      document.getElementById('cfgUrl').value = savedUrl;
+      document.getElementById('cfgKey').value = savedKey;
+
+      if (!savedUrl || !savedKey) {
+        setConnStatus('รอการตั้งค่า Supabase (เปิดโหมด Demo ได้)', 'var(--warning)');
+        return;
+      }
+
+      try {
+        supabaseClient = supabase.createClient(savedUrl, savedKey);
+        setConnStatus('เชื่อมต่อ Supabase สำเร็จ (Realtime)', 'var(--success)');
+        loadRecentLogs();
+        listenRealtime();
+      } catch (err) {
+        console.error(err);
+        setConnStatus('เชื่อมต่อ Supabase ไม่สำเร็จ', 'var(--danger)');
+      }
+    }
+
+    function setConnStatus(text, color) {
+      document.getElementById('connStatusText').textContent = text;
+      document.getElementById('connStatus').style.color = color;
+      document.getElementById('connStatus').style.borderColor = color;
+      document.querySelector('#connStatus .dot').style.background = color;
+      document.querySelector('#connStatus .dot').style.boxShadow = `0 0 10px ${color}`;
+    }
+
+    function saveSupabaseConfig() {
+      const url = document.getElementById('cfgUrl').value.trim();
+      const key = document.getElementById('cfgKey').value.trim();
+      localStorage.setItem('supabase_url', url);
+      localStorage.setItem('supabase_key', key);
+      alert('บันทึกการตั้งค่าแล้ว! กำลังเชื่อมต่อใหม่...');
+      initSupabase();
+    }
+
+    async function loadRecentLogs() {
+      if (!supabaseClient) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from('hand_led_logs')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(15);
+
+        if (error) throw error;
+        if (data && data.length > 0) {
+          const tbody = document.getElementById('logTableBody');
+          tbody.innerHTML = '';
+          data.reverse().forEach(row => {
+            updateDashboardUI(row.distance, row.brightness, row.percent, row.created_at);
+          });
+        }
+      } catch (e) {
+        console.warn('Load logs error:', e);
+      }
+    }
+
+    function listenRealtime() {
+      if (!supabaseClient) return;
+      if (realtimeChannel) {
+        supabaseClient.removeChannel(realtimeChannel);
+      }
+
+      realtimeChannel = supabaseClient
+        .channel('public:hand_led_logs')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'hand_led_logs' }, payload => {
+          const row = payload.new;
+          updateDashboardUI(row.distance, row.brightness, row.percent, row.created_at);
+        })
+        .subscribe();
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // DEMO / SIMULATION MODE
+    // ══════════════════════════════════════════════════════════════
+    let simInterval = null;
+    function simulateData() {
+      if (simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+        alert('หยุดการจำลองข้อมูลแล้ว');
+        return;
+      }
+      alert('เริ่มจำลองข้อมูลการขยับนิ้วมือ (Demo Mode)...');
+      let angle = 0;
+      simInterval = setInterval(() => {
+        angle += 0.25;
+        // Generate nice sine wave distance
+        const dist = Math.round(100 + 75 * Math.sin(angle));
+        const pwm = Math.min(255, Math.max(0, Math.round(((dist - 25) / 150) * 255)));
+        const pct = Math.round((pwm / 255) * 100);
+        updateDashboardUI(dist, pwm, pct, new Date().toISOString());
+      }, 1000);
+    }
+
+    // Auto load on start
+    window.addEventListener('DOMContentLoaded', initSupabase);
+  </script>
+</body>
+</html>
